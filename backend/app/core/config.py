@@ -64,6 +64,7 @@ class Settings(BaseSettings):
     worker_poll_interval_seconds: float = Field(default=2.0)
     worker_lease_seconds: int = Field(default=300)
     worker_job_max_attempts: int = Field(default=3)
+    embedded_worker_enabled: bool = Field(default=False)
 
     @field_validator(
         "groq_api_key",

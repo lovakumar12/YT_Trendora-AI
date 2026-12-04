@@ -32,6 +32,7 @@ def health_check(db: Session = Depends(get_db)):
         "status": "ok",
         "environment": settings.app_env,
         "ai_provider": "groqcloud",
+        "embedded_worker_enabled": settings.embedded_worker_enabled,
         "models": {
             "fast": models.fast_model,
             "reasoning": models.reasoning_model,
