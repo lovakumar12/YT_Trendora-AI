@@ -1,6 +1,8 @@
 export const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000"
-).replace(/\/+$/, "");
+)
+  .trim()
+  .replace(/\/+$/, "");
 
 const TOKEN_STORAGE_KEY = "yt_insight_jwt";
 
@@ -39,10 +41,19 @@ export async function apiFetch<T>(
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Network error";
+    throw new ApiError(
+      0,
+      `${msg} while calling ${API_BASE_URL}. Check NEXT_PUBLIC_API_BASE_URL in Vercel (must be https://... and redeployed) and FRONTEND_URL CORS on Render.`
+    );
+  }
 
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;

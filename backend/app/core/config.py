@@ -1,6 +1,7 @@
 """Application configuration loaded from environment variables."""
 
 from functools import lru_cache
+import re
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -90,13 +91,22 @@ class Settings(BaseSettings):
         return cleaned
 
     def allowed_origins(self) -> list[str]:
-        origins = {self.frontend_url.rstrip("/"), "http://localhost:3000"}
+        origins = {self.frontend_url.strip().rstrip("/"), "http://localhost:3000"}
         if self.cors_origins:
             for item in self.cors_origins.split(","):
                 cleaned = item.strip().rstrip("/")
                 if cleaned:
                     origins.add(cleaned)
         return sorted(origins)
+
+    def allowed_origin_regex(self) -> str | None:
+        """Allow Vercel preview deployments matching the configured Vercel production app."""
+        url = self.frontend_url.strip().rstrip("/")
+        if url.startswith("https://") and url.endswith(".vercel.app"):
+            subdomain = url[len("https://") : -len(".vercel.app")]
+            if subdomain:
+                return rf"^https://{re.escape(subdomain)}(-[a-zA-Z0-9-]+)?\.vercel\.app$"
+        return None
 
 
 @lru_cache(maxsize=1)
