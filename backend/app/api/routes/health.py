@@ -11,6 +11,11 @@ from app.db.session import get_db
 router = APIRouter(tags=["health"])
 
 
+@router.api_route("/", methods=["GET", "HEAD"])
+def root():
+    return {"service": "YouTube Insight AI", "status": "ok", "health": "/health", "docs": "/docs"}
+
+
 @router.get("/health")
 def health_check(db: Session = Depends(get_db)):
     try:
