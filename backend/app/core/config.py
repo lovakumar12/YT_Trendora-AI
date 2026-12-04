@@ -64,17 +64,30 @@ class Settings(BaseSettings):
     worker_lease_seconds: int = Field(default=300)
     worker_job_max_attempts: int = Field(default=3)
 
+    @field_validator(
+        "groq_api_key",
+        "youtube_api_key",
+        "jwt_secret",
+        "frontend_url",
+        "groq_base_url",
+        mode="before",
+    )
+    @classmethod
+    def strip_env_strings(cls, value: str) -> str:
+        return value.strip() if isinstance(value, str) else value
+
     @field_validator("database_url", mode="before")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:
-        """Convert Render postgres:// URLs into SQLAlchemy psycopg3 driver URLs."""
+        """Strip whitespace/newlines and convert Render postgres:// URLs into psycopg3 URLs."""
         if not value:
             return value
-        if value.startswith("postgres://"):
-            return "postgresql+psycopg://" + value[len("postgres://") :]
-        if value.startswith("postgresql://") and "+psycopg" not in value:
-            return "postgresql+psycopg://" + value[len("postgresql://") :]
-        return value
+        cleaned = value.strip()
+        if cleaned.startswith("postgres://"):
+            return "postgresql+psycopg://" + cleaned[len("postgres://") :]
+        if cleaned.startswith("postgresql://") and "+psycopg" not in cleaned:
+            return "postgresql+psycopg://" + cleaned[len("postgresql://") :]
+        return cleaned
 
     def allowed_origins(self) -> list[str]:
         origins = {self.frontend_url.rstrip("/"), "http://localhost:3000"}
