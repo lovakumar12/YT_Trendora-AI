@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Node / Next.js / Vercel
+node_modules/
+.next/
+out/
+.vercel/
+npm-debug.log*
+.env*.local
+!.env.example
