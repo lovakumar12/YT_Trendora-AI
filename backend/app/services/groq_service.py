@@ -428,10 +428,15 @@ class GroqService:
                     messages=messages,
                     response_format=response_format,
                     temperature=temperature,
-                    max_tokens=max_tokens,
+                    max_tokens=min(8192, max_tokens * (v_attempt + 1)),
                 )
             except GroqServiceError as exc:
-                if use_strict_schema and "json_schema" in str(exc).lower():
+                err_lower = str(exc).lower()
+                if v_attempt < validation_attempts and (
+                    "json_schema" in err_lower
+                    or "json_validate_failed" in err_lower
+                    or "max completion tokens" in err_lower
+                ):
                     use_strict_schema = False
                     continue
                 raise

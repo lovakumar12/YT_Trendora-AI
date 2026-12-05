@@ -187,7 +187,8 @@ class AnalysisPipeline:
         self._update_progress(db, analysis, job, stage="generating_embeddings", progress=52)
         comments_to_embed = db.scalars(
             select(Comment).where(
-                Comment.analysis_id == analysis.id, Comment.embedding.is_(None)
+                Comment.analysis_id == analysis.id,
+                Comment.embedding_model_version.is_(None),
             )
         ).all()
         for c in comments_to_embed:
@@ -204,7 +205,7 @@ class AnalysisPipeline:
         segs_to_embed = db.scalars(
             select(TranscriptSegment).where(
                 TranscriptSegment.analysis_id == analysis.id,
-                TranscriptSegment.embedding.is_(None),
+                TranscriptSegment.embedding_model_version.is_(None),
             )
         ).all()
         for i in range(0, len(segs_to_embed), 64):
@@ -265,7 +266,7 @@ class AnalysisPipeline:
 
         unique_comments = list(canonical_by_hash.values())
         domain_desc = DOMAIN_DESCRIPTIONS.get(analysis.domain_preset, DOMAIN_DESCRIPTIONS["general"])
-        batch_size = 20
+        batch_size = 10
 
         for i in range(0, len(unique_comments), batch_size):
             batch = unique_comments[i : i + batch_size]
@@ -280,8 +281,8 @@ class AnalysisPipeline:
             system_prompt = (
                 f"You are a multilingual sentiment and aspect classifier analyzing YouTube comments "
                 f"for {domain_desc}. Comments may be in Telugu, Hindi, English, code-mixed (e.g. te-en, hi-en), "
-                f"or other languages. Classify each item accurately. Set needs_reasoning_review=true if the "
-                f"comment contains subtle sarcasm, mixed conflicting opinions, or ambiguity."
+                f"or other languages. Classify each item accurately and keep reason concise (under 20 words). "
+                f"Set needs_reasoning_review=true if the comment contains subtle sarcasm, mixed conflicting opinions, or ambiguity."
             )
             user_prompt = (
                 f"Classify these {len(payload_items)} comments and return a result for every item_index:\n"
@@ -297,7 +298,7 @@ class AnalysisPipeline:
                 db=db,
                 analysis_id=analysis.id,
                 workspace_id=analysis.workspace_id,
-                max_tokens=3000,
+                max_tokens=4096,
             )
 
             by_index = {r.item_index: r for r in parsed.results}
@@ -327,7 +328,7 @@ class AnalysisPipeline:
                             db=db,
                             analysis_id=analysis.id,
                             workspace_id=analysis.workspace_id,
-                            max_tokens=600,
+                            max_tokens=2048,
                         )
                         res_sentiment = refined.sentiment
                         res_emotion = refined.emotion
@@ -405,13 +406,13 @@ class AnalysisPipeline:
                 db=db,
                 analysis_id=analysis.id,
                 workspace_id=analysis.workspace_id,
-                max_tokens=1200,
+                max_tokens=3000,
             )
 
             creator_sent, creator_model = self.groq.complete_structured(
                 schema_cls=SentimentResultSchema,
                 system_prompt=(
-                    f"Classify the CREATOR's stance/sentiment toward the subject in this video ({domain_desc})."
+                    f"Classify the CREATOR's stance/sentiment toward the subject in this video ({domain_desc}). Keep reason concise."
                 ),
                 user_prompt=content_block,
                 tier="fast",
@@ -419,7 +420,7 @@ class AnalysisPipeline:
                 db=db,
                 analysis_id=analysis.id,
                 workspace_id=analysis.workspace_id,
-                max_tokens=500,
+                max_tokens=2048,
             )
 
             sum_vec = self.embedder.embed_query(f"{summary_out.main_topic}: {summary_out.summary}")
@@ -495,7 +496,7 @@ class AnalysisPipeline:
             db=db,
             analysis_id=analysis.id,
             workspace_id=analysis.workspace_id,
-            max_tokens=2200,
+            max_tokens=4096,
         )
 
         for t in extracted.topics[:15]:
@@ -568,7 +569,7 @@ class AnalysisPipeline:
             db=db,
             analysis_id=analysis.id,
             workspace_id=analysis.workspace_id,
-            max_tokens=2600,
+            max_tokens=4096,
         )
 
         db.add(

@@ -43,7 +43,7 @@ class FlexibleJSON(TypeDecorator):
 class PgVector(TypeDecorator):
     """Uses pgvector VECTOR(dim) on PostgreSQL and JSON array on SQLite for unit tests."""
 
-    impl = JSON
+    impl = JSON(none_as_null=True)
     cache_ok = True
 
     def __init__(self, dim: int = 384):
@@ -53,7 +53,7 @@ class PgVector(TypeDecorator):
     def load_dialect_impl(self, dialect):
         if dialect.name == "postgresql":
             return dialect.type_descriptor(Vector(self.dim))
-        return dialect.type_descriptor(JSON())
+        return dialect.type_descriptor(JSON(none_as_null=True))
 
 
 class User(Base, TimestampMixin):
