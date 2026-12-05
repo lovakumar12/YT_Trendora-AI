@@ -22,7 +22,7 @@ export const newAnalysisSchema = z.object({
     "general",
   ]),
   target_languages: z.array(z.string()).min(1, "Select at least one language."),
-  max_videos: z.coerce.number().int().min(10, "Minimum 10 videos").max(50, "Maximum 50 videos"),
+  max_videos: z.coerce.number().int().min(5, "Minimum 5 videos").max(50, "Maximum 50 videos"),
   token_budget: z.coerce.number().int().min(10000).max(5000000),
   use_batch_api: z.boolean().default(false),
 });

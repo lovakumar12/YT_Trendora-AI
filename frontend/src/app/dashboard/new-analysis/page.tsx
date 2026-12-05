@@ -180,20 +180,44 @@ export default function NewAnalysisPage() {
         </fieldset>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1.5">
             <label htmlFor="max-videos" className="text-sm font-medium">
               Maximum Videos ({maxVideos})
             </label>
             <input
               id="max-videos"
               type="range"
-              min={10}
+              min={5}
               max={50}
               step={5}
               className="min-h-11"
               {...register("max_videos")}
             />
-            <span className="text-xs text-[var(--text-muted)]">10 to 50 videos per run</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-[var(--text-muted)]">5 to 50 videos per run</span>
+              <div className="flex items-center gap-1.5" role="group" aria-label="Quick video count presets">
+                {[5, 10, 25, 50].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setValue("max_videos", preset, { shouldValidate: true })}
+                    aria-pressed={Number(maxVideos) === preset}
+                    className={`rounded-md border px-2 py-0.5 text-xs font-medium ${
+                      Number(maxVideos) === preset
+                        ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                        : "border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--surface-muted)]"
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {errors.max_videos && (
+              <span role="alert" className="text-xs text-red-500">
+                {errors.max_videos.message}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-col gap-1">

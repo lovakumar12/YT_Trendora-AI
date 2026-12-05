@@ -83,3 +83,22 @@ def test_full_api_workflow(client):
     usage = client.get("/api/v1/admin/usage", headers=headers)
     assert usage.status_code == 200
     assert "groq_requests_24h" in usage.json()
+
+    # Create a 5-video analysis and verify delete endpoint cleans it up
+    created_five = client.post(
+        "/api/v1/analyses",
+        headers=headers,
+        json={
+            "keywords": ["Budget 2026"],
+            "domain_preset": "political_scheme",
+            "target_languages": ["te", "hi", "en"],
+            "max_videos": 5,
+        },
+    )
+    assert created_five.status_code == 202
+    five_id = created_five.json()["analysis_id"]
+
+    deleted = client.delete(f"/api/v1/analyses/{five_id}", headers=headers)
+    assert deleted.status_code == 204
+    missing = client.get(f"/api/v1/analyses/{five_id}", headers=headers)
+    assert missing.status_code == 404

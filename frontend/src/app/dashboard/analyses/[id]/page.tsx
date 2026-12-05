@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bar,
@@ -33,6 +34,7 @@ import {
   MessageSquare,
   RefreshCw,
   Send,
+  Trash2,
   Upload,
 } from "lucide-react";
 
@@ -57,7 +59,9 @@ export default function AnalysisWorkspacePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const router = useRouter();
   const queryClient = useQueryClient();
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
   const [commentLangFilter, setCommentLangFilter] = useState<string>("");
@@ -159,6 +163,17 @@ export default function AnalysisWorkspacePage({
     },
   });
 
+  const deleteAnalysisMutation = useMutation({
+    mutationFn: () =>
+      apiFetch<void>(`/api/v1/analyses/${id}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["analyses"] });
+      router.push("/dashboard");
+    },
+  });
+
   const whisperMutation = useMutation({
     mutationFn: async () => {
       if (!selectedVideoId || !whisperFile) throw new Error("Select a video and file.");
@@ -257,13 +272,44 @@ export default function AnalysisWorkspacePage({
           </p>
         </div>
 
-        <div className="w-full sm:w-56">
-          <div className="h-2 rounded-full bg-[var(--surface-muted)] overflow-hidden">
-            <div
-              className="h-full bg-[var(--accent)] transition-all"
-              style={{ width: `${analysis.progress_percent}%` }}
-            />
+        <div className="flex flex-col items-end gap-2 w-full sm:w-auto">
+          <div className="w-full sm:w-56">
+            <div className="h-2 rounded-full bg-[var(--surface-muted)] overflow-hidden">
+              <div
+                className="h-full bg-[var(--accent)] transition-all"
+                style={{ width: `${analysis.progress_percent}%` }}
+              />
+            </div>
           </div>
+          {confirmDelete ? (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-red-500">Delete this analysis?</span>
+              <button
+                type="button"
+                disabled={deleteAnalysisMutation.isPending}
+                onClick={() => deleteAnalysisMutation.mutate()}
+                className="rounded-md bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+              >
+                {deleteAnalysisMutation.isPending ? "Deleting..." : "Confirm Delete"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                className="rounded-md border border-[var(--border)] px-2.5 py-1 text-xs hover:bg-[var(--surface-muted)]"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 px-3 py-1.5 text-xs font-medium text-red-500 hover:bg-red-500/10"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Delete Analysis
+            </button>
+          )}
         </div>
       </header>
 

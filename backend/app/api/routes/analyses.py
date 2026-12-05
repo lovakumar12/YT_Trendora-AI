@@ -1,13 +1,34 @@
 """Analysis lifecycle, background job enqueueing, progress polling, and failed job retries."""
 
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_current_workspace, get_owned_analysis
 from app.core.config import get_settings
-from app.db.models import Analysis, AnalysisJob, AnalysisKeyword, User, Workspace
+from app.db.models import (
+    AIInsight,
+    Analysis,
+    AnalysisJob,
+    AnalysisKeyword,
+    AspectSentiment,
+    ChatMessage,
+    Comment,
+    GroqBatch,
+    GroqUsageLog,
+    QuotaUsage,
+    Report,
+    SentimentResult,
+    Topic,
+    Transcript,
+    TranscriptSegment,
+    User,
+    Video,
+    VideoStatisticsSnapshot,
+    VideoSummary,
+    Workspace,
+)
 from app.db.session import get_db
 from app.schemas.analysis import (
     AnalysisCreateRequest,
@@ -170,3 +191,47 @@ def retry_failed_job(
     db.commit()
     db.refresh(job)
     return AnalysisJobOut.model_validate(job)
+
+
+@router.delete("/{analysis_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_analysis(
+    analysis: Analysis = Depends(get_owned_analysis),
+    db: Session = Depends(get_db),
+):
+    """Delete an analysis and its collected child records while retaining telemetry logs."""
+    analysis_id = analysis.id
+
+    db.execute(
+        update(QuotaUsage)
+        .where(QuotaUsage.analysis_id == analysis_id)
+        .values(analysis_id=None)
+    )
+    db.execute(
+        update(GroqUsageLog)
+        .where(GroqUsageLog.analysis_id == analysis_id)
+        .values(analysis_id=None)
+    )
+
+    video_ids = select(Video.id).where(Video.analysis_id == analysis_id)
+    for model_cls in (
+        SentimentResult,
+        Topic,
+        AspectSentiment,
+        AIInsight,
+        Report,
+        ChatMessage,
+        GroqBatch,
+        TranscriptSegment,
+        Transcript,
+        Comment,
+        VideoSummary,
+        AnalysisKeyword,
+        AnalysisJob,
+    ):
+        db.execute(delete(model_cls).where(model_cls.analysis_id == analysis_id))
+
+    db.execute(delete(VideoStatisticsSnapshot).where(VideoStatisticsSnapshot.video_id.in_(video_ids)))
+    db.execute(delete(Video).where(Video.analysis_id == analysis_id))
+    db.execute(delete(Analysis).where(Analysis.id == analysis_id))
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

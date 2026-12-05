@@ -1,9 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Analysis, apiFetch, UsageSummary } from "@/lib/api";
-import { PlusCircle, ArrowRight, AlertCircle, CheckCircle2, Clock } from "lucide-react";
+import { PlusCircle, ArrowRight, AlertCircle, CheckCircle2, Clock, Trash2 } from "lucide-react";
 
 function StatusBadge({ status }: { status: string }) {
   if (status === "completed") {
@@ -31,6 +32,10 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function DashboardOverviewPage() {
+  const queryClient = useQueryClient();
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const { data: analyses = [], isLoading } = useQuery({
     queryKey: ["analyses"],
     queryFn: () => apiFetch<Analysis[]>("/api/v1/analyses"),
@@ -40,6 +45,19 @@ export default function DashboardOverviewPage() {
   const { data: usage } = useQuery({
     queryKey: ["usage"],
     queryFn: () => apiFetch<UsageSummary>("/api/v1/admin/usage"),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (analysisId: string) =>
+      apiFetch<void>(`/api/v1/analyses/${analysisId}`, { method: "DELETE" }),
+    onSuccess: () => {
+      setConfirmDeleteId(null);
+      setDeleteError(null);
+      queryClient.invalidateQueries({ queryKey: ["analyses"] });
+    },
+    onError: (err) => {
+      setDeleteError(err instanceof Error ? err.message : "Failed to delete analysis.");
+    },
   });
 
   const completedCount = analyses.filter((a) => a.status === "completed").length;
@@ -93,6 +111,11 @@ export default function DashboardOverviewPage() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Recent Analyses</h2>
+        {deleteError && (
+          <div role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2 text-sm text-red-500">
+            {deleteError}
+          </div>
+        )}
         {isLoading ? (
           <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center text-sm text-[var(--text-muted)]">
             Loading analyses...
@@ -122,7 +145,7 @@ export default function DashboardOverviewPage() {
                   <th scope="col">Languages</th>
                   <th scope="col">Status &amp; Progress</th>
                   <th scope="col">Tokens</th>
-                  <th scope="col">Open</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -152,12 +175,46 @@ export default function DashboardOverviewPage() {
                     </td>
                     <td>{a.tokens_used.toLocaleString()}</td>
                     <td>
-                      <Link
-                        href={`/dashboard/analyses/${a.id}`}
-                        className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
-                      >
-                        Inspect <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Link>
+                      <div className="flex items-center gap-3">
+                        <Link
+                          href={`/dashboard/analyses/${a.id}`}
+                          className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
+                        >
+                          Inspect <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
+                        {confirmDeleteId === a.id ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={deleteMutation.isPending}
+                              onClick={() => deleteMutation.mutate(a.id)}
+                              className="rounded-md bg-red-600 px-2 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                            >
+                              {deleteMutation.isPending ? "Deleting..." : "Confirm"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="rounded-md border border-[var(--border)] px-2 py-1 text-xs hover:bg-[var(--surface-muted)]"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label={`Delete analysis ${a.title}`}
+                            onClick={() => {
+                              setDeleteError(null);
+                              setConfirmDeleteId(a.id);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-red-500/30 px-2 py-1 text-xs font-medium text-red-500 hover:bg-red-500/10"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Delete
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
