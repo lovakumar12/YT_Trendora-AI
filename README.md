@@ -2,7 +2,7 @@
 
 A cloud-hosted, multilingual YouTube video intelligence and public sentiment analysis platform built on **Vercel (Next.js)**, **Render (FastAPI + Background Worker + PostgreSQL/`pgvector`)**, and **GroqCloud ONLY** for all hosted LLM and Whisper inference.
 
-Designed to analyze **10–50 YouTube videos** per keyword run across **Telugu (`te`), Hindi (`hi`), English (`en`), code-mixed (`te-en`, `hi-en`), and other languages**—separating **Creator sentiment** from **Audience sentiment**, extracting topics and aspect-level breakdowns, enabling **evidence-grounded RAG AI Chat**, and exporting **PDF / CSV** reports.
+Designed to analyze **5–50 YouTube videos** per keyword run across **Telugu (`te`), Hindi (`hi`), English (`en`), code-mixed (`te-en`, `hi-en`), and other languages**—separating **Creator sentiment** from **Audience sentiment**, extracting topics and aspect-level breakdowns, enabling **evidence-grounded RAG AI Chat**, and exporting **PDF / CSV** reports.
 
 ---
 
@@ -11,6 +11,7 @@ Designed to analyze **10–50 YouTube videos** per keyword run across **Telugu (
 | Component | Platform | Live URL |
 | :--- | :--- | :--- |
 | **Frontend Web App** | Vercel | https://yt-trendora-ai.vercel.app/ |
+| **Live Analysis Workspace Example** | Vercel | https://yt-trendora-ai.vercel.app/dashboard/analyses/c3f90c2a-fa5f-495e-886b-2e3abb1bb93e *(requires workspace login)* |
 | **Backend REST API** | Render Web Service | https://yt-trendora-ai.onrender.com |
 | **API Health Check** | Render Web Service | https://yt-trendora-ai.onrender.com/health |
 | **Interactive API Docs (Swagger)** | Render Web Service | https://yt-trendora-ai.onrender.com/docs |
@@ -218,9 +219,9 @@ npm.cmd run build
 ## Dashboard Features & Acceptance Workflow
 
 1. **Auth & Workspace** (`/register`, `/login`, `/dashboard/settings`): Email/password JWT auth, automatic workspace provisioning, and compliance toggle for public caption fetching.
-2. **New Analysis** (`/dashboard/new-analysis`): Keyword search (`"Apple iPhone launch"` or a political/public scheme), domain presets (`product_intelligence`, `political_scheme`, `brand_reputation`, `general`), language selection (`te`, `hi`, `en`, `ta`, `kn`), and max videos (`10–50`).
+2. **New Analysis** (`/dashboard/new-analysis`): Keyword search (`"Apple iPhone launch"` or a political/public scheme), domain presets (`product_intelligence`, `political_scheme`, `brand_reputation`, `general`), language selection (`te`, `hi`, `en`, `ta`, `kn`), and max videos (`5–50`, with `5`, `10`, `25`, `50` quick presets).
 3. **Analysis Workspace** (`/dashboard/analyses/[id]`):
-   - **Overview**: Executive summary, sample size, exact classification denominators, and population limitation disclaimer.
+   - **Overview**: Executive summary, sample size, exact classification denominators, population limitation disclaimer, and **Delete Analysis** (`DELETE /api/v1/analyses/{id}`) with confirmation.
    - **Video Explorer**: Discovered videos, stats (never estimating unavailable dislikes), transcript viewer, and authorized audio/video upload for **Groq Whisper** transcription.
    - **Creator Analysis & Audience Analysis**: Separate creator framing vs. filterable multilingual audience comments.
    - **Sentiment, Topics & Aspects**: Recharts visualizations comparing Creator vs. Audience sentiment, language distribution, recurring topics with evidence quotes, and aspect-level counts.
