@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.model_registry import get_active_models
 from app.db.session import get_db
+from app.services.embedding_service import EmbeddingService, detect_container_memory_mb
 
 router = APIRouter(tags=["health"])
 
@@ -28,11 +29,14 @@ def health_check(db: Session = Depends(get_db)):
 
     settings = get_settings()
     models = get_active_models(db)
+    embedder = EmbeddingService()
     return {
         "status": "ok",
         "environment": settings.app_env,
         "ai_provider": "groqcloud",
         "embedded_worker_enabled": settings.embedded_worker_enabled,
+        "embedding_backend": embedder.active_backend_name(),
+        "container_memory_mb": detect_container_memory_mb(),
         "models": {
             "fast": models.fast_model,
             "reasoning": models.reasoning_model,

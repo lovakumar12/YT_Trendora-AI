@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     groq_default_token_budget: int = Field(default=250_000)
 
     # Local Multilingual Embeddings (No second hosted LLM provider)
+    embedding_backend: str = Field(default="auto")  # auto | fastembed | lightweight
     embedding_model_name: str = Field(
         default="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     )

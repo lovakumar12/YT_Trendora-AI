@@ -185,21 +185,33 @@ class AnalysisPipeline:
 
         # 4. Language Detection & Local Multilingual Embeddings (55%)
         self._update_progress(db, analysis, job, stage="generating_embeddings", progress=52)
+        all_analysis_comments = db.scalars(
+            select(Comment).where(Comment.analysis_id == analysis.id)
+        ).all()
+        for c in all_analysis_comments:
+            if not c.detected_language or c.detected_language == "unknown":
+                c.detected_language = detect_language_code(c.text_normalized)
+        db.commit()
+
         comments_to_embed = db.scalars(
             select(Comment).where(
                 Comment.analysis_id == analysis.id,
                 Comment.embedding_model_version.is_(None),
             )
         ).all()
-        for c in comments_to_embed:
-            c.detected_language = detect_language_code(c.text_normalized)
 
-        for i in range(0, len(comments_to_embed), 64):
-            batch = comments_to_embed[i : i + 64]
+        version_tag = (
+            self.settings.embedding_model_version
+            if not self.embedder.should_use_lightweight()
+            else self.embedder.active_backend_name()
+        )
+
+        for i in range(0, len(comments_to_embed), 32):
+            batch = comments_to_embed[i : i + 32]
             vecs = self.embedder.embed_texts([c.text_normalized for c in batch])
             for c, vec in zip(batch, vecs):
                 c.embedding = vec
-                c.embedding_model_version = self.settings.embedding_model_version
+                c.embedding_model_version = version_tag
         db.commit()
 
         segs_to_embed = db.scalars(
@@ -208,21 +220,21 @@ class AnalysisPipeline:
                 TranscriptSegment.embedding_model_version.is_(None),
             )
         ).all()
-        for i in range(0, len(segs_to_embed), 64):
-            batch = segs_to_embed[i : i + 64]
+        for i in range(0, len(segs_to_embed), 32):
+            batch = segs_to_embed[i : i + 32]
             vecs = self.embedder.embed_texts([s.text for s in batch])
             for s, vec in zip(batch, vecs):
                 s.detected_language = detect_language_code(s.text)
                 s.embedding = vec
-                s.embedding_model_version = self.settings.embedding_model_version
+                s.embedding_model_version = version_tag
         db.commit()
 
         # 5. Bulk Sentiment & Video Summaries via Groq (75%)
         self._update_progress(
             db, analysis, job, stage="analyzing_sentiment_and_summaries", progress=68
         )
-        self._classify_comments_in_batches(db, analysis)
-        self._summarize_videos_and_creator_sentiment(db, analysis, videos)
+        self._classify_comments_in_batches(db, analysis, job=job)
+        self._summarize_videos_and_creator_sentiment(db, analysis, videos, job=job)
 
         # 6. Topic Extraction, Aspect Aggregation & Executive Intelligence Report (95%)
         self._update_progress(
@@ -238,7 +250,9 @@ class AnalysisPipeline:
         analysis.completed_at = datetime.now(timezone.utc)
         db.commit()
 
-    def _classify_comments_in_batches(self, db: Session, analysis: Analysis) -> None:
+    def _classify_comments_in_batches(
+        self, db: Session, analysis: Analysis, job: AnalysisJob | None = None
+    ) -> None:
         already_classified_ids = set(
             db.scalars(
                 select(SentimentResult.comment_id).where(
@@ -375,9 +389,11 @@ class AnalysisPipeline:
                         )
                     )
             db.commit()
+            if job is not None:
+                renew_job_lease(db, job)
 
     def _summarize_videos_and_creator_sentiment(
-        self, db: Session, analysis: Analysis, videos: list[Video]
+        self, db: Session, analysis: Analysis, videos: list[Video], job: AnalysisJob | None = None
     ) -> None:
         domain_desc = DOMAIN_DESCRIPTIONS.get(analysis.domain_preset, DOMAIN_DESCRIPTIONS["general"])
         for video in videos:
@@ -459,6 +475,8 @@ class AnalysisPipeline:
                 )
             )
             db.commit()
+            if job is not None:
+                renew_job_lease(db, job)
 
     def _extract_topics(self, db: Session, analysis: Analysis) -> None:
         existing = db.scalar(select(Topic.id).where(Topic.analysis_id == analysis.id).limit(1))

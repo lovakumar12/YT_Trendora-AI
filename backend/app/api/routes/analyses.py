@@ -175,10 +175,10 @@ def retry_failed_job(
     )
     if job is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found.")
-    if job.status not in ("failed", "retry_scheduled"):
+    if job.status not in ("failed", "retry_scheduled", "running"):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Job is '{job.status}'; only failed jobs can be manually retried.",
+            detail=f"Job is '{job.status}'; completed or pending jobs do not need retry.",
         )
 
     job.status = "pending"

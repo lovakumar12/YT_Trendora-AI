@@ -29,6 +29,14 @@ def test_multilingual_embeddings_dimension_validated():
     assert len(vecs) == 3
     assert all(len(v) == 384 for v in vecs)
 
+    # Lightweight multilingual n-gram embedder keeps Telugu/English query similarity higher on matching topic
+    q = embedder.embed_query("ఫోన్ కెమెరా")
+    match = embedder.embed_query("ఈ ఫోన్ కెమెరా చాలా బాగుంది")
+    unrelated = embedder.embed_query("completely unrelated weather forecast")
+    sim_match = sum(a * b for a, b in zip(q, match))
+    sim_unrel = sum(a * b for a, b in zip(q, unrelated))
+    assert sim_match > sim_unrel
+
 
 def test_bulk_comment_dedup_and_reasoning_escalation(db_session):
     user = User(email="ml@example.com", full_name="ML Tester", hashed_password="x")

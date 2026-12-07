@@ -10,17 +10,37 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import admin, analyses, analytics, auth, chat, health, reports, videos
 from app.core.config import get_settings
+from app.db.models import AnalysisJob
 from app.db.session import SessionLocal
 from app.worker.pipeline import AnalysisPipeline
 from app.worker.queue import claim_next_job, default_worker_id
+from sqlalchemy import update
 
 logger = logging.getLogger("yt_insight_api")
+
+
+def _reclaim_orphaned_embedded_jobs() -> None:
+    """Re-queue any embedded-worker jobs left in 'running' if the Render container restarted."""
+    try:
+        with SessionLocal() as db:
+            db.execute(
+                update(AnalysisJob)
+                .where(
+                    AnalysisJob.status == "running",
+                    AnalysisJob.worker_id.like("embedded-%"),
+                )
+                .values(status="pending", worker_id=None, lease_expires_at=None)
+            )
+            db.commit()
+    except Exception as exc:
+        logger.warning("Could not reclaim orphaned embedded jobs on startup: %s", exc)
 
 
 def _embedded_worker_loop(stop_event: threading.Event) -> None:
     settings = get_settings()
     worker_id = f"embedded-{default_worker_id()}"
     pipeline = AnalysisPipeline()
+    _reclaim_orphaned_embedded_jobs()
     logger.info("Embedded PostgreSQL worker started (worker_id=%s)", worker_id)
 
     while not stop_event.is_set():
